@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useApp } from '../context/AppContext';
+import { useHindiVoice } from '../useVoice';
 
 export default function ChatWidget() {
   const { t, lang } = useApp();
@@ -12,23 +13,25 @@ export default function ChatWidget() {
   const end = useRef(null);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs, open]);
 
-  const send = async (e) => {
-    e.preventDefault();
-    const message = text.trim();
+  const send = async (spoken) => {
+    const message = (spoken ?? text).trim();
     if (!message || busy) return;
     const history = msgs.slice(-8).map((m) => ({ role: m.role, text: m.text }));
     setMsgs((m) => [...m, { role: 'user', text: message }]); setText(''); setBusy(true);
     try {
-      const r = await api.post('/chat', { message, language: lang, history });
+      const r = await api.post('/chat', { message, language: spoken ? 'hi' : lang, history });
       setMsgs((m) => [...m, { role: 'model', text: r.reply, schemes: r.schemes }]);
+      if (spoken) voice.speak(r.reply);
     } catch (err) {
       setMsgs((m) => [...m, { role: 'model', text: err.message }]);
     } finally { setBusy(false); }
   };
 
+  const voice = useHindiVoice((spoken) => send(spoken));
+
   return (
     <>
-      <button onClick={() => setOpen(!open)} className="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-saffron text-2xl text-white shadow-lg hover:opacity-90" aria-label={t('chatTitle')}>
+      <button onClick={() => { voice.stopSpeaking(); setOpen(!open); }} className="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-saffron text-2xl text-white shadow-lg hover:opacity-90" aria-label={t('chatTitle')}>
         {open ? '✕' : '💬'}
       </button>
       {open && (
@@ -47,7 +50,12 @@ export default function ChatWidget() {
             {busy && <p className="text-slate-400">...</p>}
             <div ref={end} />
           </div>
-          <form onSubmit={send} className="flex gap-2 border-t p-2">
+          <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex gap-2 border-t p-2">
+            {voice.supported && (
+              <button type="button" onClick={voice.toggle} disabled={busy} aria-label="हिंदी में बोलें" title="हिंदी में बोलें" className="shrink-0 text-xl">
+                {voice.listening ? '⏹️' : '🎤'}
+              </button>
+            )}
             <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('chatHint')} maxLength={1000} />
             <button className="btn-primary" disabled={busy}>{t('send')}</button>
           </form>

@@ -5,7 +5,18 @@ import { evaluateScheme } from './eligibility.js';
 
 const LANGS = { en: 'English', hi: 'Hindi', mr: 'Marathi', gu: 'Gujarati', bn: 'Bengali', ta: 'Tamil', te: 'Telugu', kn: 'Kannada', ml: 'Malayalam', pa: 'Punjabi', or: 'Odia' };
 
-async function retrieve(message) {
+// Scheme data is in English, so add English search words for Hindi questions.
+const HINDI_WORDS = {
+  'किसान|खेती|कृषि': 'farmer agriculture', 'छात्र|पढ़ाई|शिक्षा|स्कॉलरशिप|छात्रवृत्ति': 'student scholarship education',
+  'पेंशन|बुज़ुर्ग|बुजुर्ग|वृद्ध': 'pension', 'घर|मकान|आवास': 'housing', 'महिला|लड़की|बेटी|बहन': 'women girl',
+  'स्वास्थ्य|इलाज|बीमारी|अस्पताल|आयुष्मान': 'health', 'लोन|ऋण|कर्ज': 'loan', 'रोज़गार|रोजगार|नौकरी': 'employment',
+  'व्यापार|व्यवसाय|बिज़नेस|बिजनेस': 'business msme', 'विकलांग|दिव्यांग': 'disability', 'ज़मीन|जमीन|भूमि': 'land',
+};
+const toSearchText = (message) => [message, ...Object.entries(HINDI_WORDS)
+  .filter(([hi]) => new RegExp(hi).test(message)).map(([, en]) => en)].join(' ');
+
+async function retrieve(question) {
+  const message = toSearchText(question);
   let found = await Scheme.find(
     { isActive: true, $text: { $search: message } },
     { score: { $meta: 'textScore' } },
@@ -29,7 +40,7 @@ function schemeContext(schemes, profile, lang) {
 Summary: ${t.shortDescription}
 Benefits: ${t.benefits || 'n/a'}
 Eligibility: ${t.eligibilityText || 'n/a'}
-Documents: ${(s.documents || []).map((d) => d.name).join(', ') || 'n/a'}
+Documents: ${(t.documents || []).map((d) => d.name).join(', ') || 'n/a'}
 Apply: ${s.applyUrl || s.officialUrl || 'n/a'}${e ? `\nUser's eligibility status: ${e.status}` : ''}`;
   }).join('\n\n');
 }
@@ -66,9 +77,10 @@ export async function chat({ message, history = [], language = 'en', profile }) 
     catch (e) { console.error('Chatbot LLM failed, using fallback:', e.message); }
   }
   if (!reply) {
+    const hi = language === 'hi';
     reply = schemes.length
-      ? `Here are schemes that match your question:\n${schemes.map((s) => `• ${applyLang(s, language).name} – ${applyLang(s, language).shortDescription}`).join('\n')}`
-      : "I couldn't find a matching scheme. Try keywords like 'farmer loan', 'scholarship' or 'pension'.";
+      ? `${hi ? 'आपके सवाल से जुड़ी योजनाएँ:' : 'Here are schemes that match your question:'}\n${schemes.map((s) => `• ${applyLang(s, language).name} – ${applyLang(s, language).shortDescription}`).join('\n')}`
+      : hi ? 'कोई योजना नहीं मिली। किसान, छात्रवृत्ति या पेंशन के बारे में पूछकर देखें।' : "I couldn't find a matching scheme. Try keywords like 'farmer loan', 'scholarship' or 'pension'.";
   }
   return {
     reply, source,
