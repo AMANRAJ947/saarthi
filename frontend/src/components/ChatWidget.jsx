@@ -31,7 +31,7 @@ export default function ChatWidget() {
 
   return (
     <>
-      <button onClick={() => { voice.stopSpeaking(); setOpen(!open); }} className="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-saffron text-2xl text-white shadow-lg hover:opacity-90" aria-label={t('chatTitle')}>
+      <button onClick={() => { voice.stopSpeaking(); setOpen(!open); }} className="fixed bottom-40 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-saffron text-2xl text-white shadow-lg hover:opacity-90" aria-label={t('chatTitle')}>
         {open ? '✕' : '💬'}
       </button>
       {open && (
